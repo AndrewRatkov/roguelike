@@ -1,0 +1,34 @@
+@startuml sequence-turn
+!include _style.iuml
+title Продвижение мира после хода игрока
+autonumber
+
+participant GameController as GC
+participant TurnScheduler as TS
+participant Player as Pl
+participant Mob as M
+participant MobBehavior as B
+participant GameState as S
+
+GC -> TS : advance(state, rng)
+TS -> Pl : energy -= 100
+TS -> Pl : tickEffects()
+note right of Pl : Истёкшие эффекты снимаются сразу.
+loop Пока player.energy < 100
+  TS -> Pl : energy += speed
+  loop Для каждого моба уровня по порядку
+    TS -> M : energy += speed
+    loop Пока mob.energy >= 100
+      M -> B : nextAction(mob, level, rng)
+      B --> M : действие (шаг, атака, бегство, ожидание)
+      M -> M : выполнить действие
+      M -> M : energy -= 100
+      opt Игрок погиб
+        TS -> S : status = DEAD
+        TS --> GC : завершить продвижение
+      end
+    end
+  end
+end
+TS --> GC : игрок может действовать
+@enduml

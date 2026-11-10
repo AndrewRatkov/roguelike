@@ -1,0 +1,53 @@
+@startuml sequence-pickup
+!include _style.iuml
+title Подбор предмета
+autonumber
+
+actor "Игрок" as P
+participant CursesUserInterface as UI
+participant GameController as GC
+participant PickUpCommand as Cmd
+participant Level as L
+participant Player as Pl
+participant Inventory as Inv
+participant GameState as S
+
+GC -> UI : readCommand()
+P -> UI : Команда «Подобрать» (g)
+UI --> GC : PickUpCommand
+GC -> Cmd : execute(state)
+Cmd -> L : topItemAt(player.pos)
+L --> Cmd : верхний предмет или None
+alt На клетке нет предмета
+  Cmd --> GC : CommandResult(spentTurn = false, «Здесь ничего нет»)
+else Руна (Key)
+  Cmd -> L : keyPicked = true
+  Cmd -> L : Убрать руну с клетки
+  note right of Cmd
+    Руна не занимает место в инвентаре.
+    Выход открыт; переход — при его достижении.
+  end note
+  Cmd --> GC : CommandResult(spentTurn = true)
+else Каменная Печать (Seal)
+  Cmd -> L : Убрать Печать с клетки
+  Cmd -> S : status = WON
+  Cmd --> GC : CommandResult(spentTurn = true)
+else Обычный предмет
+  Cmd -> Pl : pickUp(item)
+  Pl -> Inv : add(item)
+  Inv --> Pl : успех или инвентарь заполнен
+  Pl --> Cmd : результат
+  alt Предмет добавлен
+    Cmd -> L : Убрать предмет с клетки
+    Cmd --> GC : CommandResult(spentTurn = true)
+  else Инвентарь заполнен
+    note right of Cmd : Предмет остаётся на клетке.
+    Cmd --> GC : CommandResult(spentTurn = false, «Инвентарь полон»)
+  end
+end
+opt spentTurn и status = IN_PROGRESS
+  GC -> GC : scheduler.advance(state, rng)
+end
+GC -> UI : render(view)
+UI --> P : Инвентарь, карта и сообщение
+@enduml

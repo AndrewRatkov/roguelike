@@ -1,0 +1,27 @@
+@startuml state-diagram
+!include _style.iuml
+title Состояния приложения
+
+[*] --> MainMenu : запуск
+state "Главное меню" as MainMenu
+state "Меню настроек" as Settings
+state "Редактирование настройки" as EditSetting
+state "Игра на уровне N" as Playing
+state "Экран итогов" as Summary
+
+MainMenu --> Playing : новая игра / N = 1
+MainMenu --> Playing : продолжить [есть сохранение]
+MainMenu --> Settings : настройки
+MainMenu --> [*] : выход
+
+Settings --> EditSetting : выбрать параметр
+EditSetting --> EditSetting : изменить значение
+EditSetting --> Settings : сохранить
+Settings --> MainMenu : назад
+
+Playing --> Playing : достичь открытого выхода / N = N + 1
+Playing --> MainMenu : q / сохранить забег
+Playing --> Summary : смерть / удалить сохранение
+Playing --> Summary : подобрать Печать [N = 6] / победа
+Summary --> MainMenu : любая клавиша
+@enduml

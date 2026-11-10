@@ -1,0 +1,57 @@
+@startuml component-diagram
+!include _style.iuml
+title Диаграмма компонентов — CLI Roguelike
+left to right direction
+
+actor "Игрок" as player
+
+package "ui" {
+  [UI (Presentation)\nUserInterface, CursesUserInterface\nGameView] as UI #C8E6FA
+}
+package "controller" {
+  [GameController\nигровой цикл, команды,\nпереходы между уровнями] as GC #FFF3B0
+  [TurnScheduler\nэнергия и очерёдность ходов] as TS #FFF3B0
+}
+package "domain" {
+  [Game Logic\nдвижение, бой, предметы,\nэффекты, FOV, поведение мобов] as Logic #C8F0C8
+  [Game State\nPlayer, Level, GameMap,\nMob, Item, depth, seed] as State #E8EBF0
+}
+package "generation" {
+  [RoomsLevelGenerator\nпроцедурные уровни] as Gen #DCCBFA
+  [FileLevelLoader\nуровни из data/levels] as Loader #DCCBFA
+  [Campaign\nглубина → источник уровня] as Campaign #DCCBFA
+}
+package "content" {
+  [ContentRegistry\nпредметы и мобы из TOML] as Registry #FFDDB0
+}
+package "persistence" {
+  [Save / Load\nSaveCodec, SaveStorage] as Save #FAC8D8
+  [Settings\nsettings.toml] as Settings #FAC8D8
+}
+[Seeded RNG\nrandom.Random(seed)] as RNG #FAC8D8
+
+database "data/content/*.toml" as ContentFiles
+database "data/levels/*.toml" as LevelFiles
+database "save.json\n(каталог данных пользователя)" as SaveFile
+
+player --> UI : клавиши
+UI --> GC : Command
+GC --> UI : GameView
+GC --> TS : продвинуть мир
+TS --> Logic : действия мобов,\nтик эффектов
+GC --> Logic : execute(state)
+Logic --> State : читает и изменяет
+GC --> Campaign : источник для глубины
+GC --> Gen : generate(depth, difficulty, rng)
+GC --> Loader : generate(depth, difficulty, rng)
+Gen --> Registry : randomItem / randomMob
+Loader --> Registry : предметы и мобы по id
+Registry --> ContentFiles : загрузка
+Loader --> LevelFiles : чтение
+Gen --> RNG
+Logic --> RNG
+GC --> Save : сохранить / загрузить
+Save --> State : (де)сериализация
+Save --> SaveFile
+GC --> Settings : seed, цвет, раскладка
+@enduml

@@ -1,0 +1,264 @@
+@startuml class-diagram
+!include _style.iuml
+title Диаграмма классов — CLI Roguelike
+
+package controller #FFFBEA {
+  class GameController {
+    - state: GameState
+    - ui: UserInterface
+    - campaign: Campaign
+    - scheduler: TurnScheduler
+    - storage: SaveStorage
+    - rng: Random
+    + run()
+    + handle(cmd: Command)
+    - goToNextLevel()
+  }
+  class TurnScheduler {
+    + advance(state, rng)
+  }
+  interface Command <<Protocol>> {
+    + execute(state: GameState): CommandResult
+  }
+  class CommandResult {
+    + spentTurn: bool
+    + messages: list[str]
+  }
+  class MoveCommand
+  class AttackCommand
+  class PickUpCommand
+  class UseItemCommand
+  class UnequipCommand
+  class DropCommand
+  class WaitCommand
+}
+
+package ui #EAF6FD {
+  interface UserInterface <<Protocol>> {
+    + readCommand(): Command
+    + render(view: GameView)
+  }
+  class CursesUserInterface {
+    - keyMap: dict[Key, CommandFactory]
+  }
+  class FakeUserInterface {
+    - script: list[Command]
+    + rendered: list[GameView]
+  }
+  class GameView {
+    + visibleTiles
+    + exploredTiles
+    + entities
+    + stats: hp, atk, def, effects
+    + inventory
+    + messages: list[str]
+  }
+}
+
+package domain #F1F8F1 {
+  class GameState {
+    + player: Player
+    + level: Level
+    + depth: int
+    + seed: int
+    + status: RunStatus
+    + setLevel(level: Level, depth: int)
+  }
+  enum RunStatus {
+    IN_PROGRESS
+    DEAD
+    WON
+  }
+  class Level {
+    + depth, difficulty: int
+    + map: GameMap
+    + mobs: list[Mob]
+    + items: dict[Position, list[Item]]
+    + start: Position
+    + exit: Position?
+    + keyPicked: bool
+    + isExitOpen(): bool
+    + topItemAt(pos): Item?
+  }
+  class GameMap {
+    + width, height: int
+    + tiles
+    + explored
+    + isWalkable(pos): bool
+    + reveal(visible: set[Position])
+  }
+  class Fov {
+    + compute(map, origin, radius): set[Position]
+  }
+  class Position <<frozen dataclass>> {
+    + x, y: int
+  }
+  abstract class Entity {
+    + pos: Position
+    + hp, maxHp: int
+    + speed: int
+    + energy: int
+    + takeDamage(n)
+    + isDead(): bool
+  }
+  class Player {
+    + baseAttack, baseDefense: int
+    + inventory: Inventory
+    + equipment: Equipment
+    + effects: list[Effect]
+    + attack(level)
+    + pickUp(item) / drop(item)
+    + use(item) / unequip(slot)
+    + getAttack(): int
+    + getDefense(): int
+    + tickEffects()
+  }
+  class Mob {
+    + typeId: str
+    + damage: int
+    + weapon: Weapon
+    + behavior: MobBehavior
+    + takeTurn(level, rng)
+  }
+  interface MobBehavior <<Protocol>> {
+    + nextAction(mob, level, rng): Action
+  }
+  class AggressiveBehavior
+  class CowardBehavior
+  class Inventory {
+    + items: list[Item]
+    + capacity: int
+    + add(item): bool
+    + remove(item)
+    + isFull(): bool
+  }
+  class Equipment {
+    + weapon: Weapon?
+    + armor: Armor?
+    + equip(item): Item?
+    + unequip(slot): Item
+  }
+  class Effect {
+    + stat: Stat
+    + amount: int
+    + turnsLeft: int
+    + tick()
+    + isExpired(): bool
+  }
+  abstract class Item {
+    + id: str
+    + name: str
+    + symbol: str
+    + use(player)
+    + onPickUp(player, level): bool
+  }
+  class Weapon {
+    + damage: int
+    + area: AttackArea
+  }
+  class Armor {
+    + defense: int
+  }
+  class Potion {
+    + effect: Effect
+  }
+  class Key
+  class Seal
+}
+
+package generation #F5F0FD {
+  interface LevelGenerator <<Protocol>> {
+    + generate(depth, difficulty, rng): Level
+  }
+  class RoomsLevelGenerator {
+    - registry: ContentRegistry
+  }
+  class FileLevelLoader {
+    - path: Path
+    - registry: ContentRegistry
+  }
+  class Campaign {
+    + levels: int
+    + sourceFor(depth): LevelGenerator
+  }
+}
+
+package content #FFF6EA {
+  class ContentRegistry {
+    + load(dir: Path): ContentRegistry
+    + item(id): Item
+    + mob(id): Mob
+    + randomItem(difficulty, rng): Item
+    + randomMob(difficulty, rng): Mob
+  }
+}
+
+package persistence #FDF0F4 {
+  class SaveCodec {
+    + encode(state, rngState): dict
+    + decode(data): (GameState, rngState)
+  }
+  class SaveStorage {
+    + exists(): bool
+    + write(data)
+    + readAndDelete(): dict
+    + delete()
+  }
+  class Settings {
+    + seed: int?
+    + color: bool
+    + movementScheme: str
+  }
+}
+
+GameController *-- GameState
+GameController --> UserInterface
+GameController --> TurnScheduler
+GameController --> Campaign
+GameController --> SaveStorage
+GameController ..> SaveCodec
+GameController ..> Command : execute
+Command ..> CommandResult
+UserInterface ..> Command : создаёт
+UserInterface ..> GameView : рисует
+CursesUserInterface ..|> UserInterface
+FakeUserInterface ..|> UserInterface
+MoveCommand ..|> Command
+AttackCommand ..|> Command
+PickUpCommand ..|> Command
+UseItemCommand ..|> Command
+UnequipCommand ..|> Command
+DropCommand ..|> Command
+WaitCommand ..|> Command
+
+GameState *-- Player
+GameState *-- Level
+GameState --> RunStatus
+Level *-- GameMap
+Level *-- "*" Mob
+Level o-- "*" Item
+GameMap ..> Fov
+Entity <|-- Player
+Entity <|-- Mob
+Mob --> MobBehavior
+AggressiveBehavior ..|> MobBehavior
+CowardBehavior ..|> MobBehavior
+Player *-- Inventory
+Player *-- Equipment
+Player *-- "*" Effect
+Inventory o-- "0..capacity" Item
+Equipment o-- "0..2" Item
+Item <|-- Weapon
+Item <|-- Armor
+Item <|-- Potion
+Item <|-- Key
+Item <|-- Seal
+Potion --> Effect : применяет
+
+RoomsLevelGenerator ..|> LevelGenerator
+FileLevelLoader ..|> LevelGenerator
+Campaign --> "1..*" LevelGenerator
+RoomsLevelGenerator --> ContentRegistry
+FileLevelLoader --> ContentRegistry
+TurnScheduler ..> Mob : takeTurn
+@enduml
