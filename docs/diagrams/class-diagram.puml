@@ -1,6 +1,7 @@
 @startuml class-diagram
 !include _style.iuml
 title Диаграмма классов — CLI Roguelike
+hide empty members
 
 package controller #FFFBEA {
   class GameController {
@@ -210,6 +211,16 @@ package persistence #FDF0F4 {
     + movementScheme: str
   }
 }
+
+' Раскладка: ui и controller сверху, domain посередине, generation/content/persistence снизу
+UserInterface -[hidden]right- GameController
+MoveCommand -[hidden]down- DropCommand
+AttackCommand -[hidden]down- UnequipCommand
+PickUpCommand -[hidden]down- WaitCommand
+UseItemCommand -[hidden]down- CommandResult
+Fov -[hidden]down- Campaign
+Effect -[hidden]down- ContentRegistry
+SaveCodec -[hidden]up- Seal
 
 GameController *-- GameState
 GameController --> UserInterface
