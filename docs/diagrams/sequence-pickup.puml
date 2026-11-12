@@ -15,7 +15,7 @@ participant GameState as S
 GC -> UI : readCommand()
 P -> UI : Команда «Подобрать» (g)
 UI --> GC : PickUpCommand
-GC -> Cmd : execute(state)
+GC -> Cmd : execute(state, rng)
 Cmd -> L : topItemAt(player.pos)
 L --> Cmd : верхний предмет или None
 alt На клетке нет предмета

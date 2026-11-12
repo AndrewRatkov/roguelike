@@ -19,7 +19,7 @@ package controller #FFFBEA {
     + advance(state, rng)
   }
   interface Command <<Protocol>> {
-    + execute(state: GameState): CommandResult
+    + execute(state: GameState, rng: Random): CommandResult
   }
   class CommandResult {
     + spentTurn: bool
@@ -63,7 +63,10 @@ package domain #F1F8F1 {
     + depth: int
     + seed: int
     + status: RunStatus
+    + log: list[str]
     + setLevel(level: Level, depth: int)
+    + move(actor, direction, rng): MoveOutcome
+    + perform(mob, action, rng)
   }
   enum RunStatus {
     IN_PROGRESS
@@ -97,13 +100,16 @@ package domain #F1F8F1 {
   abstract class Entity {
     + pos: Position
     + hp, maxHp: int
+    + attack, defense: int
     + speed: int
     + energy: int
     + takeDamage(n)
     + isDead(): bool
   }
   class Player {
-    + baseAttack, baseDefense: int
+    + level, xp: int
+    + confuseChance: float
+    + confuseTurns: int
     + inventory: Inventory
     + equipment: Equipment
     + effects: list[Effect]
@@ -112,20 +118,38 @@ package domain #F1F8F1 {
     + use(item) / unequip(slot)
     + getAttack(): int
     + getDefense(): int
+    + gainXp(amount): int
     + tickEffects()
   }
   class Mob {
-    + typeId: str
-    + damage: int
-    + weapon: Weapon
+    + kindId: str
     + behavior: MobBehavior
-    + takeTurn(level, rng)
+    + xpReward: int
+    + sightRadius: int
+    + confuse(turns)
+    + isConfused(): bool
   }
-  interface MobBehavior <<Protocol>> {
-    + nextAction(mob, level, rng): Action
+  abstract class MobBehavior <<Strategy>> {
+    + {abstract} nextAction(mob, state, rng): Action
+    + advance(): MobBehavior
   }
   class AggressiveBehavior
-  class CowardBehavior
+  class PassiveBehavior
+  class CowardBehavior {
+    + safeDistance: int
+  }
+  abstract class BehaviorDecorator <<Decorator>> {
+    + inner: MobBehavior
+  }
+  class ConfusedBehavior {
+    + turnsLeft: int
+    + nextAction(): случайный шаг
+    + advance(): self или inner
+  }
+  class combat <<module>> {
+    + damageDealt(attacker, defender): int
+    + exchangeBlows(attacker, defender, rng): CombatReport
+  }
   class Inventory {
     + items: list[Item]
     + capacity: int
@@ -252,8 +276,13 @@ GameMap ..> Fov
 Entity <|-- Player
 Entity <|-- Mob
 Mob --> MobBehavior
-AggressiveBehavior ..|> MobBehavior
-CowardBehavior ..|> MobBehavior
+MobBehavior <|-- AggressiveBehavior
+MobBehavior <|-- PassiveBehavior
+MobBehavior <|-- CowardBehavior
+MobBehavior <|-- BehaviorDecorator
+BehaviorDecorator o-- MobBehavior : inner
+BehaviorDecorator <|-- ConfusedBehavior
+GameState ..> combat : стычка
 Player *-- Inventory
 Player *-- Equipment
 Player *-- "*" Effect
@@ -271,5 +300,5 @@ FileLevelLoader ..|> LevelGenerator
 Campaign --> "1..*" LevelGenerator
 RoomsLevelGenerator --> ContentRegistry
 FileLevelLoader --> ContentRegistry
-TurnScheduler ..> Mob : takeTurn
+TurnScheduler ..> Mob : nextAction / advance
 @enduml

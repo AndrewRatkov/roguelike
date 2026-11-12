@@ -17,7 +17,7 @@ participant "Seeded RNG" as RNG
 GC -> UI : readCommand()
 P -> UI : Шаг на клетку выхода
 UI --> GC : MoveCommand(direction)
-GC -> Cmd : execute(state)
+GC -> Cmd : execute(state, rng)
 Cmd -> L : isExitOpen()
 L --> Cmd : keyPicked
 alt Руна ещё не подобрана

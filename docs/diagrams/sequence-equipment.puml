@@ -15,7 +15,7 @@ participant Equipment as Eq
 GC -> UI : readCommand()
 P -> UI : Выбрать предмет и «Использовать» (u / e)
 UI --> GC : UseItemCommand(item)
-GC -> Cmd : execute(state)
+GC -> Cmd : execute(state, rng)
 Cmd -> Pl : use(item)
 Pl -> Inv : Проверить наличие предмета
 Inv --> Pl : найден или отсутствует

@@ -1,0 +1,112 @@
+# Виды мобов.
+#
+# hp, attack, defense — здоровье, атака, защита;
+# speed — скорость (100 — одно действие за ход игрока, 200 — два, 50 — одно за два хода);
+# behavior — стратегия: aggressive (нападает, увидев игрока),
+#            passive (стоит на месте), coward (держится на расстоянии);
+# xp — опыт за убийство; sight — дальность зрения;
+# min_depth — с какого яруса встречается; weight — относительная частота появления.
+
+[rat]
+name = "Крыса"
+symbol = "r"
+hp = 4
+attack = 2
+defense = 0
+speed = 100
+behavior = "aggressive"
+xp = 2
+sight = 6
+min_depth = 1
+weight = 10
+
+[bat]
+name = "Летучая мышь"
+symbol = "b"
+hp = 3
+attack = 1
+defense = 0
+speed = 150
+behavior = "coward"
+xp = 2
+sight = 8
+min_depth = 1
+weight = 6
+
+[toad]
+name = "Пещерная жаба"
+symbol = "t"
+hp = 8
+attack = 3
+defense = 1
+speed = 100
+behavior = "passive"
+xp = 3
+sight = 4
+min_depth = 2
+weight = 6
+
+[kobold]
+name = "Кобольд-мародёр"
+symbol = "k"
+hp = 7
+attack = 3
+defense = 1
+speed = 100
+behavior = "coward"
+xp = 5
+sight = 8
+min_depth = 3
+weight = 5
+
+[golem]
+name = "Ржавый голем"
+symbol = "G"
+hp = 20
+attack = 6
+defense = 4
+speed = 50
+behavior = "aggressive"
+xp = 12
+sight = 6
+min_depth = 3
+weight = 3
+
+[sporeling]
+name = "Споровик"
+symbol = "s"
+hp = 10
+attack = 4
+defense = 2
+speed = 100
+behavior = "passive"
+xp = 4
+sight = 3
+min_depth = 4
+weight = 5
+
+[skeleton]
+name = "Скелет-шахтёр"
+symbol = "z"
+hp = 12
+attack = 5
+defense = 2
+speed = 100
+behavior = "aggressive"
+xp = 8
+sight = 8
+min_depth = 5
+weight = 6
+
+[ghost]
+name = "Призрак"
+symbol = "g"
+hp = 6
+attack = 4
+defense = 0
+speed = 200
+behavior = "aggressive"
+xp = 7
+sight = 10
+min_depth = 5
+weight = 3

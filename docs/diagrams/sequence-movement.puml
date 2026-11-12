@@ -1,6 +1,6 @@
 @startuml sequence-movement
 !include _style.iuml
-title Перемещение персонажа
+title Перемещение персонажа и атака
 autonumber
 
 actor "Игрок" as P
@@ -11,35 +11,49 @@ participant GameState as S
 participant Player as Pl
 participant GameMap as M
 participant Fov as F
+participant combat as CB
 participant TurnScheduler as TS
 
 GC -> UI : readCommand()
 P -> UI : Клавиша направления
 UI --> GC : MoveCommand(direction)
-GC -> Cmd : execute(state)
-Cmd -> S : Получить player и level
-S --> Cmd : player, level
-Cmd -> M : isWalkable(target)
-M --> Cmd : Проходимость клетки
-Cmd -> S : Есть ли моб на клетке target
-S --> Cmd : Клетка свободна или занята
-alt Клетка проходима и свободна
-  Cmd -> Pl : move(direction)
+GC -> Cmd : execute(state, rng)
+Cmd -> S : move(player, direction, rng)
+S -> M : isWalkable(target)
+M --> S : проходимость
+alt Стена
+  S --> Cmd : BLOCKED
+  Cmd --> GC : CommandResult(spentTurn = false, «Туда не пройти»)
+else Клетка свободна
+  S -> Pl : pos = target
+  S --> Cmd : MOVED
   Cmd -> F : compute(map, player.pos, radius)
   F --> Cmd : visible
   Cmd -> M : reveal(visible)
   Cmd --> GC : CommandResult(spentTurn = true)
+else В клетке моб
+  S -> CB : exchangeBlows(player, mob, rng)
+  note over S, CB
+    Игрок бьёт: урон = max(1, атака − защита).
+    Удар может оглушить выжившего моба (декоратор ConfusedBehavior).
+    Выживший моб отвечает ударом. Игрок остаётся на месте.
+  end note
+  CB --> S : CombatReport (сообщения, погибшие)
+  opt Моб погиб
+    S -> S : убрать моба, player.gainXp(xpReward)
+  end
+  opt Игрок погиб
+    S -> S : status = DEAD
+  end
+  S --> Cmd : ATTACKED
+  Cmd --> GC : CommandResult(spentTurn = true)
+end
+opt spentTurn и status = IN_PROGRESS
   GC -> TS : advance(state, rng)
   note over GC, TS
     Мобы получают энергию и действуют,
     эффекты игрока тикают (раздел 7.1).
   end note
-else Стена или клетка занята
-  note over Cmd, M
-    Позиция не меняется, ход не тратится.
-    Занятая мобом клетка не вызывает автоатаку.
-  end note
-  Cmd --> GC : CommandResult(spentTurn = false, сообщение)
 end
 GC -> S : Сформировать GameView
 S --> GC : view
