@@ -7,7 +7,8 @@ from random import Random
 from roguelike.domain.behaviors import Action, MoveAction
 from roguelike.domain.combat import exchange_blows
 from roguelike.domain.entities import Entity, Mob, Player
-from roguelike.domain.game_map import GameMap
+from roguelike.domain.fov import visible_cells
+from roguelike.domain.game_map import GameMap, Tile
 from roguelike.domain.geometry import Direction, Position
 
 
@@ -25,15 +26,37 @@ class MoveOutcome(Enum):
     MOVED = auto()
     ATTACKED = auto()
     BLOCKED = auto()
+    LOCKED = auto()
+
+
+SIGHT_RADIUS = 8
+"""Радиус обзора игрока в клетках."""
 
 
 @dataclass(eq=False)
 class Level:
-    """Уровень: карта и мобы на ней."""
+    """Уровень: карта, мобы и особые объекты.
+
+    Attributes:
+        map: Карта уровня.
+        mobs: Живые мобы.
+        depth: Номер яруса.
+        start: Стартовая клетка игрока.
+        rune: Клетка с руной яруса (ключом от выхода) или ``None``, если руна подобрана
+            или её нет.
+        seal: Клетка с Каменной Печатью (только на последнем ярусе).
+        key_picked: Подобрана ли руна; без неё выход закрыт.
+        explored: Клетки, которые игрок уже видел.
+    """
 
     map: GameMap
     mobs: list[Mob] = field(default_factory=list)
     depth: int = 1
+    start: Position = field(default_factory=lambda: Position(1, 1))
+    rune: Position | None = None
+    seal: Position | None = None
+    key_picked: bool = False
+    explored: set[Position] = field(default_factory=set)
 
     def mob_at(self, pos: Position) -> Mob | None:
         """Моб в клетке или ``None``."""
@@ -64,6 +87,27 @@ class GameState:
     level: Level
     status: RunStatus = RunStatus.IN_PROGRESS
     log: list[str] = field(default_factory=list)
+    visible: set[Position] = field(default_factory=set)
+    kills: int = 0
+
+    def update_fov(self) -> None:
+        """Пересчитывает видимые клетки и отмечает их исследованными."""
+        self.visible = visible_cells(self.level.map, self.player.pos, SIGHT_RADIUS)
+        self.level.explored |= self.visible
+
+    def enter_level(self, level: Level) -> None:
+        """Делает ``level`` текущим и ставит игрока в его стартовую клетку."""
+        self.level = level
+        self.player.pos = level.start
+        self.player.energy = 100
+        for mob in level.mobs:
+            mob.energy = 0
+        self.update_fov()
+
+    @property
+    def on_open_exit(self) -> bool:
+        """Стоит ли игрок на выходе, открытом руной."""
+        return self.level.key_picked and self.level.map.tile_at(self.player.pos) is Tile.EXIT
 
     def entity_at(self, pos: Position) -> Entity | None:
         """Существо в клетке (игрок или моб) или ``None``."""
@@ -91,6 +135,12 @@ class GameState:
         target = actor.pos.shifted(direction)
         if not self.level.map.is_walkable(target):
             return MoveOutcome.BLOCKED
+        if (
+            actor is self.player
+            and self.level.map.tile_at(target) is Tile.EXIT
+            and not self.level.key_picked
+        ):
+            return MoveOutcome.LOCKED
         other = self.entity_at(target)
         if other is None:
             actor.pos = target
@@ -118,6 +168,7 @@ class GameState:
             return
         if isinstance(entity, Mob):
             self.level.remove_mob(entity)
+            self.kills += 1
             gained = self.player.gain_xp(entity.xp_reward)
             self.log.append(f"Получено опыта: {entity.xp_reward}")
             if gained:
