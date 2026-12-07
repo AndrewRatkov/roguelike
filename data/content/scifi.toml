@@ -1,0 +1,144 @@
+# Мобы стиля «Научная фантастика: заброшенная станция».
+#
+# role — роль в семействе, определяет поведение:
+#   aggressive (нападает, увидев игрока), passive (стоит на месте),
+#   coward (держится на расстоянии), replicating (размножается);
+# hp, attack, defense — здоровье, атака, защита;
+# speed — скорость (100 — одно действие за ход игрока, 200 — два, 50 — одно за два хода);
+# xp — опыт за убийство (за копии размножающихся мобов опыт не дают);
+# sight — дальность зрения; min_depth — с какого яруса встречается;
+# weight — относительная частота среди мобов той же роли;
+# replicate_chance — вероятность породить копию за ход (только для replicating).
+
+title = "Научная фантастика: заброшенная станция"
+
+[mobs.rat_bot]
+name = "Крысобот"
+symbol = "r"
+role = "aggressive"
+hp = 4
+attack = 2
+defense = 0
+speed = 100
+xp = 2
+sight = 6
+min_depth = 1
+weight = 10
+
+[mobs.drone]
+name = "Ремонтный дрон"
+symbol = "d"
+role = "coward"
+hp = 3
+attack = 1
+defense = 0
+speed = 150
+xp = 2
+sight = 8
+min_depth = 1
+weight = 6
+
+[mobs.turret]
+name = "Сломанная турель"
+symbol = "T"
+role = "passive"
+hp = 8
+attack = 3
+defense = 1
+speed = 100
+xp = 3
+sight = 4
+min_depth = 1
+weight = 6
+
+[mobs.scavenger]
+name = "Мародёр-сталкер"
+symbol = "s"
+role = "coward"
+hp = 7
+attack = 3
+defense = 1
+speed = 100
+xp = 5
+sight = 8
+min_depth = 3
+weight = 5
+
+[mobs.android]
+name = "Штурмовой андроид"
+symbol = "A"
+role = "aggressive"
+hp = 20
+attack = 6
+defense = 4
+speed = 50
+xp = 12
+sight = 6
+min_depth = 3
+weight = 3
+
+[mobs.reactor]
+name = "Протекающий реактор"
+symbol = "R"
+role = "passive"
+hp = 10
+attack = 4
+defense = 2
+speed = 100
+xp = 4
+sight = 3
+min_depth = 4
+weight = 5
+
+[mobs.cyborg]
+name = "Киборг-бензопильщик"
+symbol = "C"
+role = "aggressive"
+hp = 12
+attack = 5
+defense = 2
+speed = 100
+xp = 8
+sight = 8
+min_depth = 4
+weight = 6
+
+[mobs.hologram]
+name = "Сбойная голограмма"
+symbol = "h"
+role = "aggressive"
+hp = 6
+attack = 4
+defense = 0
+speed = 200
+xp = 7
+sight = 10
+min_depth = 5
+weight = 3
+
+[mobs.mech]
+name = "Боевой мех"
+symbol = "M"
+role = "aggressive"
+hp = 35
+attack = 8
+defense = 4
+speed = 100
+xp = 25
+sight = 8
+min_depth = 6
+weight = 1
+
+[mobs.nanoswarm]
+name = "Нанорой"
+symbol = "n"
+role = "replicating"
+hp = 3
+attack = 2
+defense = 0
+speed = 100
+xp = 3
+sight = 3
+min_depth = 2
+weight = 1
+replicate_chance = 0.15
