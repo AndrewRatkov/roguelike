@@ -1,0 +1,43 @@
+@startuml sequence-save-load
+!include _style.iuml
+title Выход с сохранением и продолжение игры
+
+actor "Игрок" as P
+participant CursesUserInterface as UI
+participant GameController as GC
+participant SaveCodec as Codec
+participant SaveStorage as Store
+participant "Seeded RNG" as RNG
+
+== Выход с сохранением ==
+autonumber
+P -> UI : q
+UI --> GC : Запрос выхода
+GC -> RNG : getstate()
+RNG --> GC : rngState
+GC -> Codec : encode(state, rngState)
+Codec --> GC : dict
+GC -> Store : write(dict)
+note right of Store : JSON с версией схемы,\nв каталоге данных пользователя
+GC -> UI : Главное меню
+
+== Продолжение ==
+autonumber
+P -> UI : «Продолжить»
+UI --> GC : Выбран пункт меню
+GC -> Store : readAndDelete()
+note right of Store
+  Файл удаляется сразу после чтения:
+  перезапуск не вернёт прежнее состояние.
+end note
+Store --> GC : dict
+GC -> Codec : decode(dict)
+Codec --> GC : state, rngState
+GC -> RNG : setstate(rngState)
+GC -> UI : render(view)
+
+== Смерть ==
+autonumber
+GC -> Store : delete()
+GC -> UI : Экран итогов
+@enduml

@@ -1,0 +1,57 @@
+@startuml sequence-equipment
+!include _style.iuml
+title Экипировка оружия или брони
+autonumber
+
+actor "Игрок" as P
+participant CursesUserInterface as UI
+participant GameController as GC
+participant UseItemCommand as Cmd
+participant Player as Pl
+participant Inventory as Inv
+participant "Weapon / Armor" as It
+participant Equipment as Eq
+
+GC -> UI : readCommand()
+P -> UI : Выбрать предмет и «Использовать» (u / e)
+UI --> GC : UseItemCommand(item)
+GC -> Cmd : execute(state, rng)
+Cmd -> Pl : use(item)
+Pl -> Inv : Проверить наличие предмета
+Inv --> Pl : найден или отсутствует
+alt Предмет отсутствует
+  note over Pl : Операция отклонена; состояние не меняется.
+  Pl --> Cmd : отказ
+else Предмет найден
+  Pl -> It : use(player)
+  It -> Eq : equip(item)
+  note over Pl, Eq
+    Перед изменениями проверяется, что прежний предмет слота
+    поместится в инвентарь с учётом места, освобождаемого item.
+  end note
+  alt Экипировка допустима
+    Eq --> It : прежний предмет слота (если был)
+    It --> Pl : результат
+    Pl -> Inv : remove(item)
+    opt Слот был занят
+      Pl -> Inv : add(previousItem)
+    end
+    note over Pl, Eq
+      Замена выполняется как единая операция.
+      Надетый предмет хранится в слоте экипировки.
+    end note
+    Pl -> Pl : getAttack(), getDefense()
+    Pl --> Cmd : успех
+  else Проверка не пройдена
+    Eq --> It : отказ без изменения слота
+    It --> Pl : причина отказа
+    Pl --> Cmd : отказ
+  end
+end
+Cmd --> GC : CommandResult(spentTurn = успех, сообщение)
+opt spentTurn
+  GC -> GC : scheduler.advance(state, rng)
+end
+GC -> UI : render(view)
+UI --> P : Экипировка и актуальные характеристики
+@enduml

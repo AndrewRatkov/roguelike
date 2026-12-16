@@ -1,0 +1,59 @@
+@startuml sequence-next-level
+!include _style.iuml
+title Переход на следующий уровень
+autonumber
+
+actor "Игрок" as P
+participant CursesUserInterface as UI
+participant GameController as GC
+participant MoveCommand as Cmd
+participant GameState as S
+participant "Текущий Level" as L
+participant Campaign as C
+participant "LevelGenerator\n(Rooms или File)" as G
+participant ContentRegistry as R
+participant "Seeded RNG" as RNG
+
+GC -> UI : readCommand()
+P -> UI : Шаг на клетку выхода
+UI --> GC : MoveCommand(direction)
+GC -> Cmd : execute(state, rng)
+Cmd -> L : isExitOpen()
+L --> Cmd : keyPicked
+alt Руна ещё не подобрана
+  note over Cmd, L
+    Закрытый выход блокирует движение.
+    Ход не тратится.
+  end note
+  Cmd --> GC : CommandResult(spentTurn = false, «Дверь заперта»)
+else Выход открыт
+  Cmd -> S : Переместить игрока на клетку выхода
+  Cmd --> GC : CommandResult(spentTurn = true)
+  GC -> S : Игрок на открытом выходе?
+  S --> GC : да
+  GC -> C : sourceFor(depth + 1)
+  C --> GC : RoomsLevelGenerator или FileLevelLoader
+  GC -> G : generate(depth + 1, difficulty, rng)
+  alt Процедурный уровень
+    G -> RNG : Параметры комнат и размещения
+    RNG --> G : значения
+    loop Наполнение уровня
+      G -> R : randomItem / randomMob(difficulty, rng)
+      R --> G : предмет или моб
+    end
+  else Уровень из файла
+    G -> G : Прочитать и проверить data/levels/NN.toml
+    G -> R : item(id) / mob(id) по легенде
+    R --> G : предметы и мобы
+  end
+  G --> GC : newLevel
+  GC -> S : setLevel(newLevel, depth + 1)
+  note over GC, L
+    Игрок, инвентарь, экипировка и эффекты сохраняются.
+    Игрок ставится в newLevel.start, энергия акторов сбрасывается.
+    Мир в этом ходу не продвигается.
+  end note
+end
+GC -> UI : render(view)
+UI --> P : Текущий или новый уровень
+@enduml

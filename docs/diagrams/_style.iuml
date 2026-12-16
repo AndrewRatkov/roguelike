@@ -1,0 +1,18 @@
+' Общее оформление диаграмм. Подключается через !include _style.iuml
+!pragma layout smetana
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam ArrowColor #2F3B52
+skinparam ParticipantBackgroundColor #E3F2FD
+skinparam ParticipantBorderColor #5B7DB1
+skinparam ActorBorderColor #2F3B52
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #B8A94A
+skinparam SequenceGroupBorderColor #8193B2
+skinparam SequenceLifeLineBorderColor #9AA5B8
+skinparam ClassBorderColor #2F3B52
+skinparam ClassAttributeIconSize 0
+skinparam ComponentBorderColor #2F3B52
+skinparam StateBorderColor #2F3B52
+skinparam StateBackgroundColor #F5F7FA
