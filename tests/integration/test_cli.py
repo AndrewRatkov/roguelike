@@ -15,8 +15,13 @@ def test_requires_terminal(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_reports_broken_content(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["--content", str(tmp_path)]) == 2
-    assert "mobs.toml" in capsys.readouterr().err
+    assert main(["--data", str(tmp_path)]) == 2
+    assert "fantasy.toml" in capsys.readouterr().err
+
+
+def test_unknown_style_rejected(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main(["--style", "steampunk"])
 
 
 def test_version_flag(capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,12 +1,11 @@
-"""Процедурная генерация уровня из прямоугольных комнат и коридоров."""
+"""Процедурная раскладка уровня из прямоугольных комнат и коридоров."""
 
 from dataclasses import dataclass
 from random import Random
 
-from roguelike.content.registry import ContentRegistry
 from roguelike.domain.game_map import GameMap, Tile
 from roguelike.domain.geometry import Position
-from roguelike.domain.state import Level
+from roguelike.generation.layout import LevelLayout
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,78 +40,47 @@ class Room:
         )
 
 
-class RoomsLevelGenerator:
-    """Генератор уровней: случайные комнаты, соединённые Г-образными коридорами.
+class RoomsLayoutGenerator:
+    """Случайные комнаты, соединённые Г-образными коридорами.
 
     Комнаты соединяются по порядку создания, поэтому уровень всегда связен.
     Игрок начинает в первой комнате, выход — в последней, руна — в одной из
     остальных. На последнем ярусе вместо выхода и руны лежит Каменная Печать.
+    Мобы получают клетки во всех комнатах, кроме стартовой.
     """
 
-    def __init__(
-        self,
-        registry: ContentRegistry,
-        width: int = 60,
-        height: int = 18,
-        max_rooms: int = 9,
-    ) -> None:
-        """Создаёт генератор.
-
-        Args:
-            registry: Источник видов мобов.
-            width: Ширина карты.
-            height: Высота карты.
-            max_rooms: Сколько комнат пытаться разместить.
-        """
-        self.registry = registry
+    def __init__(self, width: int, height: int, max_rooms: int = 9) -> None:
+        """Создаёт генератор карты ``width`` x ``height``."""
         self.width = width
         self.height = height
         self.max_rooms = max_rooms
 
-    def generate(self, depth: int, rng: Random, final: bool = False) -> Level:
-        """Создаёт уровень для яруса ``depth``.
-
-        Args:
-            depth: Номер яруса; влияет на число и виды мобов.
-            rng: Источник случайности.
-            final: Последний ярус: вместо выхода и руны — Каменная Печать.
-        """
+    def generate(self, rng: Random, final: bool, mob_count: int) -> LevelLayout:
+        """Создаёт раскладку с ``mob_count`` местами для мобов (роли не назначены)."""
         grid = [[Tile.WALL] * self.width for _ in range(self.height)]
         rooms = self._place_rooms(grid, rng)
         start = rooms[0].center
-        level_rune: Position | None = None
-        level_seal: Position | None = None
         taken = {start}
+        layout = LevelLayout(GameMap([[Tile.WALL]]), start)
         if final:
-            level_seal = self._free_cell(rooms[-1], taken, rng)
-            taken.add(level_seal)
+            layout.seal = self._free_cell(rooms[-1:], taken, rng)
         else:
             exit_pos = rooms[-1].center
             grid[exit_pos.y][exit_pos.x] = Tile.EXIT
             taken.add(exit_pos)
-            rune_room = rng.choice(rooms[1:-1]) if len(rooms) > 2 else rooms[-1]
-            level_rune = self._free_cell(rune_room, taken, rng)
-            taken.add(level_rune)
-
-        level = Level(GameMap(grid), depth=depth, start=start, rune=level_rune, seal=level_seal)
-        for _ in range(self.mob_count(depth)):
-            room = rng.choice(rooms[1:])
-            pos = self._free_cell(room, taken, rng)
-            taken.add(pos)
-            level.add_mob(self.registry.random_mob_kind(depth, rng).spawn(pos))
-        return level
-
-    @staticmethod
-    def mob_count(depth: int) -> int:
-        """Число мобов на ярусе."""
-        return 3 + 2 * depth
+            layout.rune = self._free_cell([rng.choice(rooms[1:-1] or rooms[-1:])], taken, rng)
+        for _ in range(mob_count):
+            layout.mob_spots.append((self._free_cell(rooms[1:], taken, rng), None))
+        layout.map = GameMap(grid)
+        return layout
 
     def _place_rooms(self, grid: list[list[Tile]], rng: Random) -> list[Room]:
         rooms: list[Room] = []
         for _ in range(50 * self.max_rooms):
             if len(rooms) == self.max_rooms:
                 break
-            width, height = rng.randint(5, 12), rng.randint(3, 6)
+            width = rng.randint(5, min(12, self.width - 3))
+            height = rng.randint(3, min(6, self.height - 3))
             room = Room(
                 rng.randint(1, self.width - width - 1),
                 rng.randint(1, self.height - height - 1),
@@ -140,8 +108,10 @@ class RoomsLevelGenerator:
                         grid[y][x] = Tile.FLOOR
 
     @staticmethod
-    def _free_cell(room: Room, taken: set[Position], rng: Random) -> Position:
-        free = [cell for cell in room.cells() if cell not in taken]
+    def _free_cell(rooms: list[Room], taken: set[Position], rng: Random) -> Position:
+        free = [cell for room in rooms for cell in room.cells() if cell not in taken]
         if not free:
-            raise RuntimeError("в комнате нет свободных клеток")
-        return rng.choice(free)
+            raise RuntimeError("в комнатах нет свободных клеток")
+        cell = rng.choice(free)
+        taken.add(cell)
+        return cell

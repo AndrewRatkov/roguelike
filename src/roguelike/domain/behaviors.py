@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import copy
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from random import Random
@@ -33,7 +34,14 @@ class WaitAction:
     """Пропуск хода."""
 
 
-type Action = MoveAction | WaitAction
+@dataclass(frozen=True, slots=True)
+class ReplicateAction:
+    """Породить копию себя в соседней клетке."""
+
+    direction: Direction
+
+
+type Action = MoveAction | WaitAction | ReplicateAction
 
 WAIT = WaitAction()
 
@@ -53,6 +61,14 @@ class MobBehavior(ABC):
             обёрнутая им стратегия.
         """
         return self
+
+    def clone(self) -> MobBehavior:
+        """Копия стратегии для нового моба (см. ``Mob.clone``).
+
+        У каждого моба должен быть собственный объект поведения: иначе состояние
+        стратегии (например, счётчик оглушения) делилось бы между мобами.
+        """
+        return copy.copy(self)
 
 
 def can_see_player(mob: Mob, state: GameState) -> bool:
@@ -117,6 +133,27 @@ class CowardBehavior(MobBehavior):
         return MoveAction(best) if best is not None else WAIT
 
 
+class ReplicatingBehavior(MobBehavior):
+    """Стоит на месте и с вероятностью ``chance`` порождает копию в соседней свободной клетке.
+
+    Копия создаётся клонированием моба (паттерн «Прототип», ``Mob.clone``).
+    Число копий на уровне ограничено ``Level.MAX_REPLICAS``.
+    """
+
+    def __init__(self, chance: float) -> None:
+        """Создаёт стратегию с вероятностью размножения ``chance`` (0..1) за ход."""
+        if not 0 <= chance <= 1:
+            raise ValueError("вероятность размножения должна быть от 0 до 1")
+        self.chance = chance
+
+    @override
+    def next_action(self, mob: Mob, state: GameState, rng: Random) -> Action:
+        if not state.level.can_add_replica or rng.random() >= self.chance:
+            return WAIT
+        free = [d for d in Direction if state.is_free(mob.pos.shifted(d))]
+        return ReplicateAction(rng.choice(free)) if free else WAIT
+
+
 class BehaviorDecorator(MobBehavior):
     """Базовый декоратор поведения: по умолчанию делегирует обёрнутой стратегии."""
 
@@ -132,6 +169,11 @@ class BehaviorDecorator(MobBehavior):
     def advance(self) -> MobBehavior:
         self.inner = self.inner.advance()
         return self
+
+    @override
+    def clone(self) -> MobBehavior:
+        """Копия без декоратора: временные эффекты не передаются копиям."""
+        return self.inner.clone()
 
 
 class ConfusedBehavior(BehaviorDecorator):

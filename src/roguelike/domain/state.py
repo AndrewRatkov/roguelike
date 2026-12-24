@@ -3,8 +3,9 @@
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from random import Random
+from typing import ClassVar
 
-from roguelike.domain.behaviors import Action, MoveAction
+from roguelike.domain.behaviors import Action, MoveAction, ReplicateAction
 from roguelike.domain.combat import exchange_blows
 from roguelike.domain.entities import Entity, Mob, Player
 from roguelike.domain.fov import visible_cells
@@ -47,6 +48,7 @@ class Level:
         seal: Клетка с Каменной Печатью (только на последнем ярусе).
         key_picked: Подобрана ли руна; без неё выход закрыт.
         explored: Клетки, которые игрок уже видел.
+        name: Название уровня (у уровней из файла).
     """
 
     map: GameMap
@@ -57,6 +59,15 @@ class Level:
     seal: Position | None = None
     key_picked: bool = False
     explored: set[Position] = field(default_factory=set)
+    name: str = ""
+
+    MAX_REPLICAS: ClassVar[int] = 25
+    """Сколько копий размножающихся мобов может одновременно жить на уровне."""
+
+    @property
+    def can_add_replica(self) -> bool:
+        """Не достигнут ли лимит копий на уровне."""
+        return sum(mob.replica for mob in self.mobs) < self.MAX_REPLICAS
 
     def mob_at(self, pos: Position) -> Mob | None:
         """Моб в клетке или ``None``."""
@@ -154,6 +165,10 @@ class GameState:
         """Выполняет действие, выбранное мобом."""
         if isinstance(action, MoveAction):
             self.move(mob, action.direction, rng)
+        elif isinstance(action, ReplicateAction):
+            target = mob.pos.shifted(action.direction)
+            if self.is_free(target) and self.level.can_add_replica:
+                self.level.add_mob(mob.clone(target, replica=True))
 
     def _fight(self, attacker: Entity, defender: Entity, rng: Random) -> None:
         report = exchange_blows(attacker, defender, rng)

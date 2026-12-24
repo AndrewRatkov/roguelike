@@ -4,21 +4,25 @@ from typing import Any
 
 import pytest
 
-from roguelike.content.mobs import BEHAVIORS, ContentError, parse_mob_kinds
-from roguelike.content.registry import ContentRegistry
-from roguelike.domain.behaviors import CowardBehavior
+from roguelike.content.factories import STYLES, NoMobForRoleError, PrototypeMobFactory
+from roguelike.content.mobs import ContentError, Role, parse_style
+from roguelike.domain.behaviors import (
+    AggressiveBehavior,
+    CowardBehavior,
+    PassiveBehavior,
+    ReplicatingBehavior,
+)
 from roguelike.domain.geometry import Position
+from tests.data import CONTENT_DIR, fantasy, scifi
 
-CONTENT_DIR = Path(__file__).resolve().parents[2] / "data" / "content"
-
-VALID: dict[str, Any] = {
+RAT: dict[str, Any] = {
     "name": "Крыса",
     "symbol": "r",
+    "role": "aggressive",
     "hp": 4,
     "attack": 2,
     "defense": 0,
     "speed": 100,
-    "behavior": "aggressive",
     "xp": 2,
     "sight": 6,
     "min_depth": 1,
@@ -26,25 +30,69 @@ VALID: dict[str, Any] = {
 }
 
 
-def test_game_content_loads_and_covers_all_behaviors() -> None:
-    registry = ContentRegistry.load(CONTENT_DIR)
-    kinds = registry.mob_kinds.values()
-    assert len(kinds) >= 3
-    assert {kind.behavior for kind in kinds} == set(BEHAVIORS)
+def style(**mobs: dict[str, Any]) -> dict[str, Any]:
+    return {"title": "Тест", "mobs": {"rat": RAT, **mobs}}
 
 
-def test_spawn_creates_independent_behaviors() -> None:
-    kind = parse_mob_kinds({"bat": {**VALID, "behavior": "coward"}})["bat"]
-    first, second = kind.spawn(Position(1, 1)), kind.spawn(Position(2, 2))
-    assert isinstance(first.behavior, CowardBehavior)
+@pytest.mark.parametrize("name", sorted(STYLES))
+def test_every_style_covers_all_roles(name: str) -> None:
+    factory = STYLES[name].load(CONTENT_DIR)
+    assert factory.available_roles(1) >= {Role.AGGRESSIVE, Role.PASSIVE, Role.COWARD}
+    assert factory.available_roles(6) == set(Role)
+
+
+@pytest.mark.parametrize(
+    ("role", "behavior"),
+    [
+        (Role.AGGRESSIVE, AggressiveBehavior),
+        (Role.PASSIVE, PassiveBehavior),
+        (Role.COWARD, CowardBehavior),
+        (Role.REPLICATING, ReplicatingBehavior),
+    ],
+)
+def test_factory_methods_create_mobs_of_their_role(role: Role, behavior: type) -> None:
+    mob = fantasy().create(role, Position(3, 4), depth=6, rng=Random(0))
+    assert isinstance(mob.behavior, behavior)
+    assert mob.pos == Position(3, 4)
+
+
+def test_styles_produce_different_families() -> None:
+    rng = Random(0)
+    fantasy_names = {fantasy().create_aggressive(Position(1, 1), 6, rng).name for _ in range(50)}
+    scifi_names = {scifi().create_aggressive(Position(1, 1), 6, rng).name for _ in range(50)}
+    assert "Скелет-шахтёр" in fantasy_names
+    assert "Киборг-бензопильщик" in scifi_names
+    assert not fantasy_names & scifi_names
+
+
+def test_factory_respects_depth() -> None:
+    factory = PrototypeMobFactory(
+        parse_style(style(golem={**RAT, "name": "Голем", "min_depth": 3}))
+    )
+    rng = Random(1)
+    assert {factory.create_aggressive(Position(0, 0), 1, rng).name for _ in range(30)} == {"Крыса"}
+    assert {factory.create_aggressive(Position(0, 0), 3, rng).name for _ in range(100)} == {
+        "Крыса",
+        "Голем",
+    }
+    with pytest.raises(NoMobForRoleError):
+        factory.create_coward(Position(0, 0), 1, rng)
+
+
+def test_created_mobs_are_independent_clones() -> None:
+    factory = fantasy()
+    first = factory.create_coward(Position(1, 1), 1, Random(0))
+    second = factory.create_coward(Position(2, 2), 1, Random(0))
+    assert first is not second
     assert first.behavior is not second.behavior
-    assert (first.hp, first.attack, first.xp_reward) == (4, 2, 2)
+    first.take_damage(1)
+    assert second.hp == second.max_hp
 
 
 @pytest.mark.parametrize(
     "override",
     [
-        {"behavior": "sleepy"},
+        {"role": "sleepy"},
         {"hp": 0},
         {"attack": "много"},
         {"symbol": "rr"},
@@ -54,24 +102,26 @@ def test_spawn_creates_independent_behaviors() -> None:
 )
 def test_invalid_mob_rejected(override: dict[str, Any]) -> None:
     with pytest.raises(ContentError):
-        parse_mob_kinds({"bad": {**VALID, **override}})
+        parse_style(style(bad={**RAT, **override}))
 
 
-def test_missing_field_rejected() -> None:
-    data = {key: value for key, value in VALID.items() if key != "xp"}
+def test_replicating_mob_needs_chance() -> None:
+    mold = {**RAT, "role": "replicating"}
     with pytest.raises(ContentError):
-        parse_mob_kinds({"bad": data})
-
-
-def test_random_mob_respects_depth() -> None:
-    registry = ContentRegistry(parse_mob_kinds({"rat": VALID, "golem": {**VALID, "min_depth": 3}}))
-    rng = Random(1)
-    assert {registry.random_mob_kind(1, rng).id for _ in range(30)} == {"rat"}
-    assert {registry.random_mob_kind(3, rng).id for _ in range(100)} == {"rat", "golem"}
-    with pytest.raises(LookupError):
-        ContentRegistry({}).random_mob_kind(1, rng)
-
-
-def test_missing_directory_rejected(tmp_path: Path) -> None:
+        parse_style(style(mold=mold))
     with pytest.raises(ContentError):
-        ContentRegistry.load(tmp_path)
+        parse_style(style(mold={**mold, "replicate_chance": 1.5}))
+    kinds = parse_style(style(mold={**mold, "replicate_chance": 0.2})).kinds
+    assert kinds["mold"].replicate_chance == 0.2
+
+
+def test_style_requires_aggressive_mob_from_first_depth() -> None:
+    with pytest.raises(ContentError):
+        parse_style({"title": "Тест", "mobs": {"rat": {**RAT, "min_depth": 2}}})
+    with pytest.raises(ContentError):
+        parse_style({"title": "Тест", "mobs": {}})
+
+
+def test_missing_style_file_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ContentError):
+        STYLES["fantasy"].load(tmp_path)

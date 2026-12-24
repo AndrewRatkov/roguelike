@@ -111,11 +111,12 @@ class Mob(Entity):
     """Враждебное существо.
 
     Attributes:
-        kind_id: Идентификатор вида из ``data/content/mobs.toml``.
+        kind_id: Идентификатор вида из файла стиля в ``data/content/``.
         symbol: Символ на карте.
         behavior: Стратегия выбора действия; может быть обёрнута декоратором.
         xp_reward: Опыт, который получает игрок за убийство.
         sight_radius: Дальность зрения в клетках.
+        replica: Моб — копия, порождённая размножением; опыта за него не дают.
     """
 
     kind_id: str
@@ -123,6 +124,32 @@ class Mob(Entity):
     behavior: MobBehavior
     xp_reward: int
     sight_radius: int
+    replica: bool = False
+
+    def clone(self, pos: Position, *, replica: bool = False) -> "Mob":
+        """Создаёт копию моба в клетке ``pos`` (паттерн «Прототип»).
+
+        Копия получает характеристики вида, полное здоровье, нулевую энергию и
+        собственную копию стратегии без временных эффектов вроде оглушения.
+
+        Args:
+            pos: Клетка копии.
+            replica: Копия порождена размножением: опыт за неё не начисляется.
+        """
+        return Mob(
+            name=self.name,
+            pos=pos,
+            max_hp=self.max_hp,
+            attack=self.attack,
+            defense=self.defense,
+            speed=self.speed,
+            kind_id=self.kind_id,
+            symbol=self.symbol,
+            behavior=self.behavior.clone(),
+            xp_reward=0 if replica else self.xp_reward,
+            sight_radius=self.sight_radius,
+            replica=replica,
+        )
 
     @property
     def is_confused(self) -> bool:
