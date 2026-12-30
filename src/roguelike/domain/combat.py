@@ -42,12 +42,15 @@ def exchange_blows(attacker: Entity, defender: Entity, rng: Random) -> CombatRep
 
 def _strike(striker: Entity, target: Entity, rng: Random, report: CombatReport) -> None:
     damage = damage_dealt(striker, target)
+    was_panicking = isinstance(target, Mob) and target.is_panicking
     target.take_damage(damage)
     report.messages.append(f"{striker.name} бьёт: {target.name} −{damage} HP")
     if target.is_dead:
         report.killed.append(target)
         report.messages.append(f"{target.name} погибает")
         return
+    if isinstance(target, Mob) and target.is_panicking and not was_panicking:
+        report.messages.append(f"{target.name} в панике!")
     if (
         isinstance(striker, Player)
         and isinstance(target, Mob)

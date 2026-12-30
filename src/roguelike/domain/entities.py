@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from roguelike.domain.behaviors import ConfusedBehavior, MobBehavior
 from roguelike.domain.geometry import Position
+from roguelike.domain.mob_states import CalmState, MobState, PanicState
 
 NORMAL_SPEED = 100
 """Скорость обычного существа: одно действие за ход игрока."""
@@ -117,6 +118,10 @@ class Mob(Entity):
         xp_reward: Опыт, который получает игрок за убийство.
         sight_radius: Дальность зрения в клетках.
         replica: Моб — копия, порождённая размножением; опыта за него не дают.
+        panic_threshold: Доля от ``max_hp``; ниже неё моб паникует (0 — никогда).
+        regen_interval: Раз в сколько своих ходов моб восстанавливает 1 HP (0 — никогда).
+        base_behavior: Исходная стратегия моба, заданная при создании.
+        state: Текущее состояние: «всё ок» или «паника».
     """
 
     kind_id: str
@@ -125,12 +130,67 @@ class Mob(Entity):
     xp_reward: int
     sight_radius: int
     replica: bool = False
+    panic_threshold: float = 0.3
+    regen_interval: int = 5
+    base_behavior: MobBehavior = field(init=False)
+    state: MobState = field(init=False)
+    _turns_since_regen: int = field(init=False, default=0, repr=False)
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not 0 <= self.panic_threshold < 1:
+            raise ValueError("порог паники должен быть в диапазоне [0, 1)")
+        if self.regen_interval < 0:
+            raise ValueError("интервал восстановления не может быть отрицательным")
+        self.base_behavior = self.behavior
+        self.state = CalmState()
+
+    @property
+    def panic_hp(self) -> float:
+        """Порог здоровья: ниже него — паника, выше — «всё ок»."""
+        return self.panic_threshold * self.max_hp
+
+    @property
+    def is_panicking(self) -> bool:
+        """Находится ли моб в состоянии паники."""
+        return isinstance(self.state, PanicState)
+
+    def take_damage(self, amount: int) -> None:
+        """Получает урон и при необходимости меняет состояние."""
+        super().take_damage(amount)
+        self._update_state()
+
+    def heal(self, amount: int) -> None:
+        """Восстанавливает здоровье (не выше максимума) и при необходимости меняет состояние."""
+        if amount < 0:
+            raise ValueError("лечение не может быть отрицательным")
+        self.hp = min(self.max_hp, self.hp + amount)
+        self._update_state()
+
+    def end_turn(self) -> None:
+        """Завершает ход моба: раз в ``regen_interval`` ходов восстанавливает 1 HP."""
+        if self.regen_interval == 0 or self.hp >= self.max_hp:
+            self._turns_since_regen = 0
+            return
+        self._turns_since_regen += 1
+        if self._turns_since_regen >= self.regen_interval:
+            self._turns_since_regen = 0
+            self.heal(1)
+
+    def _update_state(self) -> None:
+        if self.is_dead:
+            return
+        new_state = self.state.next_state(self)
+        if new_state is not self.state:
+            self.state = new_state
+            self.behavior = self.behavior.with_core(new_state.strategy(self))
 
     def clone(self, pos: Position, *, replica: bool = False) -> "Mob":
         """Создаёт копию моба в клетке ``pos`` (паттерн «Прототип»).
 
-        Копия получает характеристики вида, полное здоровье, нулевую энергию и
-        собственную копию стратегии без временных эффектов вроде оглушения.
+        Копия получает характеристики вида, полное здоровье, нулевую энергию,
+        состояние «всё ок» и собственную копию исходной стратегии — без паники
+        и временных эффектов вроде оглушения.
 
         Args:
             pos: Клетка копии.
@@ -145,10 +205,12 @@ class Mob(Entity):
             speed=self.speed,
             kind_id=self.kind_id,
             symbol=self.symbol,
-            behavior=self.behavior.clone(),
+            behavior=self.base_behavior.clone(),
             xp_reward=0 if replica else self.xp_reward,
             sight_radius=self.sight_radius,
             replica=replica,
+            panic_threshold=self.panic_threshold,
+            regen_interval=self.regen_interval,
         )
 
     @property

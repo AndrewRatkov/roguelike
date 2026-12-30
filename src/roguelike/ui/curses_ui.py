@@ -4,51 +4,51 @@ import contextlib
 import curses
 
 from roguelike.controller.commands import (
+    MOVE_DOWN,
+    MOVE_LEFT,
+    MOVE_RIGHT,
+    MOVE_UP,
+    PICK_UP,
+    QUIT,
+    WAIT,
     Command,
-    MoveCommand,
-    PickUpCommand,
-    QuitCommand,
-    WaitCommand,
 )
-from roguelike.domain.geometry import Direction
 from roguelike.ui.view import CellKind, GameView
 
 HELP_LINE = "Движение: стрелки/WASD/hjkl  g: подобрать  .: ждать  q: выход"
 
-_MOVES: dict[str | int, Direction] = {
-    curses.KEY_UP: Direction.UP,
-    curses.KEY_DOWN: Direction.DOWN,
-    curses.KEY_LEFT: Direction.LEFT,
-    curses.KEY_RIGHT: Direction.RIGHT,
+_KEYS: dict[str | int, Command] = {
+    curses.KEY_UP: MOVE_UP,
+    curses.KEY_DOWN: MOVE_DOWN,
+    curses.KEY_LEFT: MOVE_LEFT,
+    curses.KEY_RIGHT: MOVE_RIGHT,
 }
 # Латинская и русская раскладки: w/ц, s/ы, a/ф, d/в, k/л, j/о, h/р, l/д.
-for _keys, _direction in (
-    ("wцkл", Direction.UP),
-    ("sыjо", Direction.DOWN),
-    ("aфhр", Direction.LEFT),
-    ("dвlд", Direction.RIGHT),
+for _keys, _command in (
+    ("wцkл", MOVE_UP),
+    ("sыjо", MOVE_DOWN),
+    ("aфhр", MOVE_LEFT),
+    ("dвlд", MOVE_RIGHT),
+    ("gп", PICK_UP),
+    (".ю", WAIT),
+    ("qй", QUIT),
 ):
     for _key in _keys:
-        _MOVES[_key] = _direction
-        _MOVES[_key.upper()] = _direction
-
-_OTHER: dict[str | int, Command | QuitCommand] = {
-    "g": PickUpCommand(),
-    "п": PickUpCommand(),
-    ".": WaitCommand(),
-    "ю": WaitCommand(),
-    "q": QuitCommand(),
-    "й": QuitCommand(),
-}
+        _KEYS[_key] = _command
+        _KEYS[_key.upper()] = _command
 
 _COLORS = {
     CellKind.VISIBLE: curses.COLOR_WHITE,
     CellKind.PLAYER: curses.COLOR_YELLOW,
     CellKind.MOB: curses.COLOR_RED,
     CellKind.CONFUSED_MOB: curses.COLOR_MAGENTA,
+    CellKind.PANICKED_MOB: curses.COLOR_GREEN,
     CellKind.OBJECT: curses.COLOR_CYAN,
     CellKind.REMEMBERED: curses.COLOR_BLUE,
 }
+
+
+_BOLD_KINDS = {CellKind.PLAYER, CellKind.MOB, CellKind.CONFUSED_MOB, CellKind.PANICKED_MOB}
 
 
 class CursesUserInterface:
@@ -67,14 +67,12 @@ class CursesUserInterface:
                 curses.init_pair(index, color, -1)
                 self._pairs[kind] = index
 
-    def read_command(self) -> Command | QuitCommand:
-        """Ждёт известную клавишу и возвращает команду."""
+    def read_command(self) -> Command:
+        """Ждёт известную клавишу и возвращает соответствующую ей команду."""
         while True:
             key = self._screen.get_wch()
-            if key in _MOVES:
-                return MoveCommand(_MOVES[key])
-            if key in _OTHER:
-                return _OTHER[key]
+            if key in _KEYS:
+                return _KEYS[key]
 
     def render(self, view: GameView) -> None:
         """Рисует карту, строку характеристик, подсказку и журнал."""
@@ -92,7 +90,7 @@ class CursesUserInterface:
                 if cell.kind is CellKind.HIDDEN:
                     continue
                 attr = curses.color_pair(self._pairs.get(cell.kind, 0))
-                if cell.kind in (CellKind.PLAYER, CellKind.MOB, CellKind.CONFUSED_MOB):
+                if cell.kind in _BOLD_KINDS:
                     attr |= curses.A_BOLD
                 if cell.kind is CellKind.REMEMBERED:
                     attr |= curses.A_DIM

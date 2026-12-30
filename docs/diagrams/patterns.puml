@@ -1,0 +1,119 @@
+@startuml patterns
+!include _style.iuml
+title Паттерны: Строитель, Абстрактная фабрика, Прототип, Команда, Состояние, Стратегия, Декоратор
+hide empty members
+
+package "Команда" #FFFBEA {
+  interface Command <<Command>> {
+    + execute(state, rng): CommandResult
+  }
+  class MoveCommand
+  class PickUpCommand
+  class WaitCommand
+  class QuitCommand
+  class GameController <<Invoker>> {
+    + run()
+    + buildLevel(depth): Level
+  }
+  interface UserInterface <<Client>> {
+    + readCommand(): Command
+    + render(view: GameView)
+  }
+  class GameView <<DTO>>
+}
+
+package "Строитель" #F5F0FD {
+  class LevelBuilder <<Builder>> {
+    + generated(): Self
+    + fromFile(path): Self
+    + size(w, h): Self
+    + depth(n): Self
+    + final(flag): Self
+    + mobFactory(f): Self
+    + build(): Level
+  }
+  class RoomsLayoutGenerator
+  class "level_file" as LevelFile <<module>>
+  class LevelLayout
+  class Campaign
+}
+
+package "Абстрактная фабрика + Прототип" #FFF6EA {
+  abstract class MobFactory <<AbstractFactory>> {
+    + createAggressive(pos, depth, rng): Mob
+    + createPassive(pos, depth, rng): Mob
+    + createCoward(pos, depth, rng): Mob
+    + createReplicating(pos, depth, rng): Mob
+  }
+  abstract class PrototypeMobFactory {
+    - prototypes: Role → list[Mob]
+  }
+  class FantasyMobFactory
+  class SciFiMobFactory
+}
+
+package "Мобы" #F1F8F1 {
+  class Mob <<Prototype>> {
+    + behavior: MobBehavior
+    + baseBehavior: MobBehavior
+    + state: MobState
+    + clone(pos, replica): Mob
+    + takeDamage(n)
+    + heal(n)
+  }
+  abstract class MobState <<State>> {
+    + strategy(mob): MobBehavior
+    + nextState(mob): MobState
+  }
+  class CalmState
+  class PanicState
+  abstract class MobBehavior <<Strategy>> {
+    + nextAction(mob, state, rng): Action
+    + advance(): MobBehavior
+    + withCore(core): MobBehavior
+    + clone(): MobBehavior
+  }
+  class AggressiveBehavior
+  class PassiveBehavior
+  class CowardBehavior
+  class ReplicatingBehavior
+  abstract class BehaviorDecorator <<Decorator>>
+  class ConfusedBehavior
+}
+
+UserInterface ..> Command : создаёт
+UserInterface ..> GameView : рисует
+GameController --> UserInterface
+GameController ..> Command : execute
+Command <|.. MoveCommand
+Command <|.. PickUpCommand
+Command <|.. WaitCommand
+Command <|.. QuitCommand
+
+GameController --> Campaign
+GameController ..> LevelBuilder : настраивает и вызывает build()
+LevelBuilder ..> RoomsLayoutGenerator : generated()
+LevelBuilder ..> LevelFile : fromFile()
+RoomsLayoutGenerator ..> LevelLayout
+LevelFile ..> LevelLayout
+LevelBuilder --> MobFactory : расставляет мобов
+
+MobFactory <|-- PrototypeMobFactory
+PrototypeMobFactory <|-- FantasyMobFactory
+PrototypeMobFactory <|-- SciFiMobFactory
+PrototypeMobFactory o-- "*" Mob : прототипы,\nclone()
+
+Mob --> MobState
+MobState <|-- CalmState
+MobState <|-- PanicState
+PanicState ..> CowardBehavior : подменяет стратегию
+Mob --> MobBehavior
+MobBehavior <|-- AggressiveBehavior
+MobBehavior <|-- PassiveBehavior
+MobBehavior <|-- CowardBehavior
+MobBehavior <|-- ReplicatingBehavior
+MobBehavior <|-- BehaviorDecorator
+BehaviorDecorator o-- MobBehavior : inner
+BehaviorDecorator <|-- ConfusedBehavior
+ReplicatingBehavior ..> Mob : clone()
+@enduml

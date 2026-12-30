@@ -70,6 +70,18 @@ class MobBehavior(ABC):
         """
         return copy.copy(self)
 
+    def with_core(self, core: MobBehavior) -> MobBehavior:
+        """Заменяет базовую стратегию, сохраняя обёртки-декораторы.
+
+        Используется при смене состояния моба (``Mob.state``): например, паника
+        подменяет стратегию на трусливую, а оглушение, если оно действует, остаётся.
+
+        Returns:
+            Новая цепочка поведения: ``core`` для простой стратегии или ``self``
+            с заменённой внутренней стратегией для декоратора.
+        """
+        return core
+
 
 def can_see_player(mob: Mob, state: GameState) -> bool:
     """Видит ли моб игрока: игрок в радиусе зрения и есть прямая видимость."""
@@ -174,6 +186,11 @@ class BehaviorDecorator(MobBehavior):
     def clone(self) -> MobBehavior:
         """Копия без декоратора: временные эффекты не передаются копиям."""
         return self.inner.clone()
+
+    @override
+    def with_core(self, core: MobBehavior) -> MobBehavior:
+        self.inner = self.inner.with_core(core)
+        return self
 
 
 class ConfusedBehavior(BehaviorDecorator):

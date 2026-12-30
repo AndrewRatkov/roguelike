@@ -44,7 +44,7 @@ def test_quit_ends_run_with_summary() -> None:
     ui = FakeUserInterface([QuitCommand()])
     campaign = Campaign.load(LEVELS_DIR / "campaign.toml")
     state = GameController(ui, scifi(), campaign, Random(1)).run()
-    assert state.status is RunStatus.IN_PROGRESS
+    assert state.status is RunStatus.ABANDONED
     assert state.level.name == "Верхние штольни"
     assert any("Научная фантастика" in message for message in state.log)
     assert ui.screens[-1][0] == "Забег прерван."
@@ -67,4 +67,4 @@ def test_random_play_on_real_levels_never_crashes() -> None:
     campaign = Campaign(6, {})
     state = GameController(ui, fantasy(), campaign, Random(5)).run()
     assert ui.screens
-    assert state.status in (RunStatus.IN_PROGRESS, RunStatus.DEAD)
+    assert state.status in (RunStatus.ABANDONED, RunStatus.DEAD)

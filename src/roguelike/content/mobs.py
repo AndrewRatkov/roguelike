@@ -30,6 +30,13 @@ class Role(Enum):
     REPLICATING = "replicating"
 
 
+DEFAULT_PANIC_THRESHOLD = 0.3
+"""Доля здоровья, ниже которой моб паникует, если в файле не указано ``panic``."""
+
+DEFAULT_REGEN_INTERVAL = 5
+"""Раз в сколько ходов моб восстанавливает 1 HP, если в файле не указано ``regen``."""
+
+
 class ContentError(ValueError):
     """Ошибка в файлах контента."""
 
@@ -51,6 +58,8 @@ class MobKind:
     min_depth: int
     weight: int
     replicate_chance: float = 0.0
+    panic_threshold: float = DEFAULT_PANIC_THRESHOLD
+    regen_interval: int = DEFAULT_REGEN_INTERVAL
 
     def make_behavior(self) -> MobBehavior:
         """Стратегия поведения, соответствующая роли."""
@@ -78,6 +87,8 @@ class MobKind:
             behavior=self.make_behavior(),
             xp_reward=self.xp_reward,
             sight_radius=self.sight_radius,
+            panic_threshold=self.panic_threshold,
+            regen_interval=self.regen_interval,
         )
 
 
@@ -161,6 +172,10 @@ def parse_mob_kinds(data: Mapping[str, Any], source: str = "<data>") -> dict[str
             min_depth=_int(table, "min_depth", where, minimum=1),
             weight=_int(table, "weight", where, minimum=1),
             replicate_chance=chance,
+            panic_threshold=_optional_probability(
+                table, "panic", where, DEFAULT_PANIC_THRESHOLD, upper_exclusive=True
+            ),
+            regen_interval=_optional_int(table, "regen", where, DEFAULT_REGEN_INTERVAL),
         )
     return kinds
 
@@ -178,6 +193,21 @@ def _int(table: Mapping[str, Any], key: str, where: str, minimum: int) -> int:
         raise ContentError(f"{where}: поле {key!r} должно быть целым числом")
     if value < minimum:
         raise ContentError(f"{where}: поле {key!r} должно быть не меньше {minimum}")
+    return value
+
+
+def _optional_int(table: Mapping[str, Any], key: str, where: str, default: int) -> int:
+    return _int(table, key, where, minimum=0) if key in table else default
+
+
+def _optional_probability(
+    table: Mapping[str, Any], key: str, where: str, default: float, upper_exclusive: bool
+) -> float:
+    if key not in table:
+        return default
+    value = _probability(table, key, where)
+    if upper_exclusive and value >= 1:
+        raise ContentError(f"{where}: поле {key!r} должно быть меньше 1")
     return value
 
 

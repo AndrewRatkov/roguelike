@@ -3,7 +3,7 @@
 from random import Random
 
 from roguelike.content.factories import MobFactory
-from roguelike.controller.commands import QuitCommand
+from roguelike.controller.presenter import build_view
 from roguelike.controller.scheduler import TurnScheduler
 from roguelike.domain.entities import Player
 from roguelike.domain.geometry import Position
@@ -11,7 +11,6 @@ from roguelike.domain.state import GameState, Level, RunStatus
 from roguelike.generation.builder import LevelBuilder
 from roguelike.generation.campaign import Campaign
 from roguelike.ui.base import UserInterface
-from roguelike.ui.view import build_view
 
 
 def new_player() -> Player:
@@ -76,8 +75,6 @@ class GameController:
         while state.status is RunStatus.IN_PROGRESS:
             self.ui.render(build_view(state, self.total_depth))
             command = self.ui.read_command()
-            if isinstance(command, QuitCommand):
-                break
             self.step(state, command.execute(state, self.rng).spent_turn)
         self.ui.show_screen(self.summary(state))
         return state
@@ -103,7 +100,7 @@ class GameController:
         headline = {
             RunStatus.WON: "Каменная Печать возвращена. Победа!",
             RunStatus.DEAD: "Вы погибли.",
-            RunStatus.IN_PROGRESS: "Забег прерван.",
+            RunStatus.ABANDONED: "Забег прерван.",
         }[state.status]
         player = state.player
         return [
