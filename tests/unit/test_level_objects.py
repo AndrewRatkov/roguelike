@@ -1,11 +1,12 @@
 from random import Random
 
-from roguelike.controller.commands import MoveCommand, PickUpCommand
+from roguelike.controller.commands import QUIT, MoveCommand, PickUpCommand
+from roguelike.controller.presenter import build_view
 from roguelike.domain.fov import visible_cells
 from roguelike.domain.game_map import GameMap
 from roguelike.domain.geometry import Direction, Position
 from roguelike.domain.state import RunStatus
-from roguelike.ui.view import CellKind, build_view
+from roguelike.ui.view import CellKind
 from tests.factories import make_mob, make_player, make_state
 
 ROWS = [
@@ -76,3 +77,17 @@ def test_confused_mob_marked_in_view() -> None:
     state = make_state(make_player(Position(1, 1)), [mob], rows=ROWS)
     state.update_fov()
     assert build_view(state, 6).cells[1][2].kind is CellKind.CONFUSED_MOB
+
+
+def test_panicking_mob_marked_in_view() -> None:
+    mob = make_mob(Position(2, 1), max_hp=10)
+    mob.take_damage(8)
+    state = make_state(make_player(Position(1, 1)), [mob], rows=ROWS)
+    state.update_fov()
+    assert build_view(state, 6).cells[1][2].kind is CellKind.PANICKED_MOB
+
+
+def test_quit_command_abandons_run() -> None:
+    state = make_state(make_player(Position(1, 1)), rows=ROWS)
+    assert not QUIT.execute(state, Random(0)).spent_turn
+    assert state.status is RunStatus.ABANDONED

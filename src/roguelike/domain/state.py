@@ -19,6 +19,7 @@ class RunStatus(Enum):
     IN_PROGRESS = auto()
     DEAD = auto()
     WON = auto()
+    ABANDONED = auto()
 
 
 class MoveOutcome(Enum):

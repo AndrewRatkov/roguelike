@@ -125,3 +125,15 @@ def test_style_requires_aggressive_mob_from_first_depth() -> None:
 def test_missing_style_file_rejected(tmp_path: Path) -> None:
     with pytest.raises(ContentError):
         STYLES["fantasy"].load(tmp_path)
+
+
+def test_panic_and_regen_read_from_content() -> None:
+    kinds = parse_style(style(turret={**RAT, "panic": 0, "regen": 0})).kinds
+    assert (kinds["turret"].panic_threshold, kinds["turret"].regen_interval) == (0, 0)
+    assert kinds["rat"].panic_threshold == 0.3
+    mob = kinds["turret"].make_prototype()
+    assert (mob.panic_threshold, mob.regen_interval) == (0, 0)
+    with pytest.raises(ContentError):
+        parse_style(style(bad={**RAT, "panic": 1}))
+    with pytest.raises(ContentError):
+        parse_style(style(bad={**RAT, "regen": -1}))

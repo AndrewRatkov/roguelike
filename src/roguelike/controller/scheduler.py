@@ -39,3 +39,8 @@ class TurnScheduler:
                     state.perform(mob, action, rng)
                     mob.behavior = mob.behavior.advance()
                     mob.energy -= ACTION_COST
+                    if not mob.is_dead:
+                        was_panicking = mob.is_panicking
+                        mob.end_turn()
+                        if was_panicking and not mob.is_panicking:
+                            state.log.append(f"{mob.name} приходит в себя.")

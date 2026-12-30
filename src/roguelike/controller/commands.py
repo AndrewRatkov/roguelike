@@ -1,4 +1,14 @@
-"""Команды игрока."""
+"""Команды игрока (паттерн «Команда»).
+
+Интерфейс пользователя не обращается к модели: он только превращает ввод в
+объекты команд, а контроллер (инвокер) их выполняет. Команды «умные»: каждая
+сама содержит логику своего действия и работает с моделью (``GameState``),
+а контроллер не знает, что именно делает команда, — он смотрит только на
+``CommandResult``.
+
+Для интерфейса подготовлены готовые экземпляры (``MOVE_UP``, ``PICK_UP`` и т. д.):
+команды неизменяемы, поэтому один экземпляр можно выполнять сколько угодно раз.
+"""
 
 from dataclasses import dataclass
 from random import Random
@@ -77,4 +87,18 @@ class PickUpCommand:
 
 @dataclass(frozen=True, slots=True)
 class QuitCommand:
-    """Выйти из забега. Обрабатывается контроллером, а не моделью."""
+    """Прервать забег."""
+
+    def execute(self, state: GameState, rng: Random) -> CommandResult:
+        """Помечает забег как прерванный; игровой цикл на этом заканчивается."""
+        state.status = RunStatus.ABANDONED
+        return CommandResult(spent_turn=False)
+
+
+MOVE_UP = MoveCommand(Direction.UP)
+MOVE_DOWN = MoveCommand(Direction.DOWN)
+MOVE_LEFT = MoveCommand(Direction.LEFT)
+MOVE_RIGHT = MoveCommand(Direction.RIGHT)
+PICK_UP = PickUpCommand()
+WAIT = WaitCommand()
+QUIT = QuitCommand()
